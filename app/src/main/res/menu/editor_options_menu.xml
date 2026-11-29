@@ -16,4 +16,10 @@
           android:icon="@drawable/ic_menu_delete"
           android:title="@string/menu_delete"
           android:showAsAction="ifRoom|withText" />
+    <item android:id="@+id/menu_set_category"
+          android:title="设置分类"
+          android:showAsAction="never" />
+    <item android:id="@+id/menu_toggle_todo"
+          android:title="标记为代办"
+          android:showAsAction="never" />
 </menu>

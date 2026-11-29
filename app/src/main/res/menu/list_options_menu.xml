@@ -17,4 +17,17 @@
           android:icon="@android:drawable/ic_menu_save"
           android:title="@string/menu_export_all"
           android:showAsAction="never" />
+    <!--  Backs up notes to a JSON file on shared storage. -->
+    <item android:id="@+id/menu_backup"
+          android:title="备份到文件"
+          android:showAsAction="never" />
+    <!--  Restores notes from a previously exported JSON file. -->
+    <item android:id="@+id/menu_restore"
+          android:title="从文件恢复"
+          android:showAsAction="never" />
+    <!--  Opens the settings screen. -->
+    <item android:id="@+id/menu_settings"
+          android:icon="@android:drawable/ic_menu_preferences"
+          android:title="设置"
+          android:showAsAction="never" />
 </menu>

@@ -63,7 +63,7 @@ public class NotePadProvider extends ContentProvider implements PipeDataWriter<C
     /**
      * The database version
      */
-    private static final int DATABASE_VERSION = 4;
+    private static final int DATABASE_VERSION = 5;
 
     /**
      * A projection map used to select columns from the database
@@ -166,6 +166,26 @@ public class NotePadProvider extends ContentProvider implements PipeDataWriter<C
                 NotePad.Notes.COLUMN_NAME_COLOR,
                 NotePad.Notes.COLUMN_NAME_COLOR);
 
+        // Maps "category" to "category"
+        sNotesProjectionMap.put(
+                NotePad.Notes.COLUMN_NAME_CATEGORY,
+                NotePad.Notes.COLUMN_NAME_CATEGORY);
+
+        // Maps "is_todo" to "is_todo"
+        sNotesProjectionMap.put(
+                NotePad.Notes.COLUMN_NAME_IS_TODO,
+                NotePad.Notes.COLUMN_NAME_IS_TODO);
+
+        // Maps "completed" to "completed"
+        sNotesProjectionMap.put(
+                NotePad.Notes.COLUMN_NAME_COMPLETED,
+                NotePad.Notes.COLUMN_NAME_COMPLETED);
+
+        // Maps "due_date" to "due_date"
+        sNotesProjectionMap.put(
+                NotePad.Notes.COLUMN_NAME_DUE_DATE,
+                NotePad.Notes.COLUMN_NAME_DUE_DATE);
+
         /*
          * Creates an initializes a projection map for handling Live Folders
          */
@@ -208,7 +228,11 @@ public class NotePadProvider extends ContentProvider implements PipeDataWriter<C
                    + NotePad.Notes.COLUMN_NAME_CREATE_DATE + " INTEGER,"
                    + NotePad.Notes.COLUMN_NAME_MODIFICATION_DATE + " INTEGER,"
                    + NotePad.Notes.COLUMN_NAME_PINNED + " INTEGER DEFAULT 0,"
-                   + NotePad.Notes.COLUMN_NAME_COLOR + " INTEGER DEFAULT 0"
+                   + NotePad.Notes.COLUMN_NAME_COLOR + " INTEGER DEFAULT 0,"
+                   + NotePad.Notes.COLUMN_NAME_CATEGORY + " TEXT DEFAULT '',"
+                   + NotePad.Notes.COLUMN_NAME_IS_TODO + " INTEGER DEFAULT 0,"
+                   + NotePad.Notes.COLUMN_NAME_COMPLETED + " INTEGER DEFAULT 0,"
+                   + NotePad.Notes.COLUMN_NAME_DUE_DATE + " INTEGER DEFAULT 0"
                    + ");");
        }
 
@@ -231,6 +255,17 @@ public class NotePadProvider extends ContentProvider implements PipeDataWriter<C
            if (oldVersion < 4) {
                db.execSQL("ALTER TABLE " + NotePad.Notes.TABLE_NAME + " ADD COLUMN "
                        + NotePad.Notes.COLUMN_NAME_COLOR + " INTEGER DEFAULT 0");
+           }
+
+           if (oldVersion < 5) {
+               db.execSQL("ALTER TABLE " + NotePad.Notes.TABLE_NAME + " ADD COLUMN "
+                       + NotePad.Notes.COLUMN_NAME_CATEGORY + " TEXT DEFAULT ''");
+               db.execSQL("ALTER TABLE " + NotePad.Notes.TABLE_NAME + " ADD COLUMN "
+                       + NotePad.Notes.COLUMN_NAME_IS_TODO + " INTEGER DEFAULT 0");
+               db.execSQL("ALTER TABLE " + NotePad.Notes.TABLE_NAME + " ADD COLUMN "
+                       + NotePad.Notes.COLUMN_NAME_COMPLETED + " INTEGER DEFAULT 0");
+               db.execSQL("ALTER TABLE " + NotePad.Notes.TABLE_NAME + " ADD COLUMN "
+                       + NotePad.Notes.COLUMN_NAME_DUE_DATE + " INTEGER DEFAULT 0");
            }
        }
    }
@@ -561,6 +596,26 @@ public class NotePadProvider extends ContentProvider implements PipeDataWriter<C
         // New notes use the default sticky-note color (lemon yellow).
         if (values.containsKey(NotePad.Notes.COLUMN_NAME_COLOR) == false) {
             values.put(NotePad.Notes.COLUMN_NAME_COLOR, 0);
+        }
+
+        // New notes are uncategorized by default.
+        if (values.containsKey(NotePad.Notes.COLUMN_NAME_CATEGORY) == false) {
+            values.put(NotePad.Notes.COLUMN_NAME_CATEGORY, "");
+        }
+
+        // New notes are not to-do items by default.
+        if (values.containsKey(NotePad.Notes.COLUMN_NAME_IS_TODO) == false) {
+            values.put(NotePad.Notes.COLUMN_NAME_IS_TODO, 0);
+        }
+
+        // New notes are not completed by default.
+        if (values.containsKey(NotePad.Notes.COLUMN_NAME_COMPLETED) == false) {
+            values.put(NotePad.Notes.COLUMN_NAME_COMPLETED, 0);
+        }
+
+        // New notes have no due date by default.
+        if (values.containsKey(NotePad.Notes.COLUMN_NAME_DUE_DATE) == false) {
+            values.put(NotePad.Notes.COLUMN_NAME_DUE_DATE, 0);
         }
 
         // Opens the database object in "write" mode.

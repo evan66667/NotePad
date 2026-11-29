@@ -163,5 +163,29 @@ public final class NotePad {
          * <P>Type: INTEGER (index into the NoteColors palette)</P>
          */
         public static final String COLUMN_NAME_COLOR = "color";
+
+        /**
+         * Column name for the note category (user-defined grouping)
+         * <P>Type: TEXT (empty string = uncategorized)</P>
+         */
+        public static final String COLUMN_NAME_CATEGORY = "category";
+
+        /**
+         * Column name for the to-do flag
+         * <P>Type: INTEGER (0 = normal note, 1 = to-do item)</P>
+         */
+        public static final String COLUMN_NAME_IS_TODO = "is_todo";
+
+        /**
+         * Column name for the to-do completed flag
+         * <P>Type: INTEGER (0 = pending, 1 = done)</P>
+         */
+        public static final String COLUMN_NAME_COMPLETED = "completed";
+
+        /**
+         * Column name for the to-do due date
+         * <P>Type: INTEGER (long from System.currentTimeMillis(), 0 = no deadline)</P>
+         */
+        public static final String COLUMN_NAME_DUE_DATE = "due_date";
     }
 }

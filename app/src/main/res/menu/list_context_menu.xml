@@ -6,6 +6,8 @@
           android:title="@string/menu_color" />
     <item android:id="@+id/context_pin"
           android:title="@string/menu_pin" />
+    <item android:id="@+id/context_toggle_done"
+          android:title="标记完成" />
     <item android:id="@+id/context_copy"
           android:title="@string/menu_copy" />
     <item android:id="@+id/context_delete"

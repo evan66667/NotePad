@@ -21,4 +21,6 @@
     <color name="editor_line">#E6DCC8</color>
     <color name="editor_paper">#FFFDF7</color>
     <color name="editor_text">#2B3A3A</color>
+    <color name="window_background">#F2F7F5</color>
+    <color name="primary_text">#1B2B2B</color>
 </resources>

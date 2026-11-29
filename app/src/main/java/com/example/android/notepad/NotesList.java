@@ -58,6 +58,11 @@ import java.text.SimpleDateFormat;
 import java.util.Date;
 import java.util.Locale;
 
+import android.content.ActivityNotFoundException;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.OutputStream;
+
 
 /**
  * Displays notes as a grid of colorful sticky notes. Will display notes from the {@link Uri}
@@ -83,6 +88,10 @@ public class NotesList extends Activity implements AdapterView.OnItemClickListen
             NotePad.Notes.COLUMN_NAME_PINNED, // 3
             NotePad.Notes.COLUMN_NAME_NOTE, // 4
             NotePad.Notes.COLUMN_NAME_COLOR, // 5
+            NotePad.Notes.COLUMN_NAME_CATEGORY, // 6
+            NotePad.Notes.COLUMN_NAME_IS_TODO, // 7
+            NotePad.Notes.COLUMN_NAME_COMPLETED, // 8
+            NotePad.Notes.COLUMN_NAME_DUE_DATE, // 9
     };
 
     /** The index of the title column */
@@ -94,6 +103,12 @@ public class NotesList extends Activity implements AdapterView.OnItemClickListen
     // Search box and its clear button.
     private EditText mSearchText;
     private View mClearSearch;
+
+    // Currently selected category filter (null = show all).
+    private String mSelectedCategory = null;
+
+    // Container for the category filter chips.
+    private android.widget.LinearLayout mCategoryContainer;
 
     // The grid that displays the sticky notes.
     private GridView mGrid;
@@ -162,6 +177,8 @@ public class NotesList extends Activity implements AdapterView.OnItemClickListen
         // Shows the empty view when the grid (or the search result) contains no notes.
         mGrid.setEmptyView(findViewById(android.R.id.empty));
 
+        mCategoryContainer = (android.widget.LinearLayout) findViewById(R.id.category_container);
+
         mAdapter = new NotesAdapter(this, null);
         mGrid.setAdapter(mAdapter);
     }
@@ -171,22 +188,29 @@ public class NotesList extends Activity implements AdapterView.OnItemClickListen
      */
     private void refreshList() {
         String keyword = mSearchText.getText().toString().trim();
-        String selection = null;
-        String[] selectionArgs = null;
+        StringBuilder selection = new StringBuilder();
+        java.util.List<String> args = new java.util.ArrayList<>();
 
         if (!TextUtils.isEmpty(keyword)) {
-            // Matches the keyword against both the title and the content of a note.
-            selection = NotePad.Notes.COLUMN_NAME_TITLE + " LIKE ? OR "
-                    + NotePad.Notes.COLUMN_NAME_NOTE + " LIKE ?";
+            selection.append("(")
+                    .append(NotePad.Notes.COLUMN_NAME_TITLE).append(" LIKE ? OR ")
+                    .append(NotePad.Notes.COLUMN_NAME_NOTE).append(" LIKE ?)");
             String like = "%" + keyword + "%";
-            selectionArgs = new String[] { like, like };
+            args.add(like);
+            args.add(like);
+        }
+
+        if (mSelectedCategory != null) {
+            if (selection.length() > 0) selection.append(" AND ");
+            selection.append(NotePad.Notes.COLUMN_NAME_CATEGORY).append(" = ?");
+            args.add(mSelectedCategory);
         }
 
         Cursor cursor = getContentResolver().query(
                 mBaseUri,
                 PROJECTION,
-                selection,
-                selectionArgs,
+                selection.length() > 0 ? selection.toString() : null,
+                args.isEmpty() ? null : args.toArray(new String[0]),
                 NotePad.Notes.DEFAULT_SORT_ORDER);
 
         // Uses a search-specific message when a keyword returns no matches.
@@ -223,7 +247,69 @@ public class NotesList extends Activity implements AdapterView.OnItemClickListen
         }
 
         // Refreshes the grid so that edits made in NoteEditor show up immediately.
+        refreshCategoryBar();
         refreshList();
+    }
+
+    /**
+     * Loads distinct categories from the provider and renders them as filter chips.
+     */
+    private void refreshCategoryBar() {
+        mCategoryContainer.removeAllViews();
+
+        // "全部" chip
+        addCategoryChip("全部", null);
+
+        // Query distinct categories
+        Cursor c = getContentResolver().query(
+                NotePad.Notes.CONTENT_URI,
+                new String[] { "DISTINCT " + NotePad.Notes.COLUMN_NAME_CATEGORY },
+                NotePad.Notes.COLUMN_NAME_CATEGORY + " != ''",
+                null, null);
+        if (c != null) {
+            try {
+                while (c.moveToNext()) {
+                    String cat = c.getString(0);
+                    if (!TextUtils.isEmpty(cat)) {
+                        addCategoryChip(cat, cat);
+                    }
+                }
+            } finally {
+                c.close();
+            }
+        }
+    }
+
+    private void addCategoryChip(String label, String category) {
+        TextView chip = new TextView(this);
+        chip.setText(label);
+        chip.setTextSize(12);
+        chip.setPadding(dp(14), dp(6), dp(14), dp(6));
+
+        GradientDrawable bg = new GradientDrawable();
+        bg.setCornerRadius(dp(16));
+        boolean selected = (category == null && mSelectedCategory == null)
+                || (category != null && category.equals(mSelectedCategory));
+        bg.setColor(selected ? 0xFF00695C : 0xFFE0F2F1);
+        chip.setTextColor(selected ? 0xFFFFFFFF : 0xFF00695C);
+        chip.setBackground(bg);
+
+        android.widget.LinearLayout.LayoutParams lp =
+                new android.widget.LinearLayout.LayoutParams(
+                        ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        lp.setMargins(0, 0, dp(8), 0);
+        chip.setLayoutParams(lp);
+
+        chip.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                mSelectedCategory = category;
+                refreshCategoryBar();
+                refreshList();
+            }
+        });
+
+        mCategoryContainer.addView(chip);
     }
 
     @Override
@@ -351,6 +437,15 @@ public class NotesList extends Activity implements AdapterView.OnItemClickListen
         } else if (item.getItemId() == R.id.menu_export_all) {
             exportAllNotes();
             return true;
+        } else if (item.getItemId() == R.id.menu_settings) {
+            startActivity(new Intent(this, SettingsActivity.class));
+            return true;
+        } else if (item.getItemId() == R.id.menu_backup) {
+            backupNotes();
+            return true;
+        } else if (item.getItemId() == R.id.menu_restore) {
+            restoreNotes();
+            return true;
         }
         return super.onOptionsItemSelected(item);
     }
@@ -395,6 +490,63 @@ public class NotesList extends Activity implements AdapterView.OnItemClickListen
         startActivity(Intent.createChooser(intent, getString(R.string.menu_export_all)));
     }
 
+    // ---- Backup / restore via Storage Access Framework ----
+
+    private static final int REQUEST_BACKUP = 1001;
+    private static final int REQUEST_RESTORE = 1002;
+
+    private void backupNotes() {
+        Intent intent = new Intent(Intent.ACTION_CREATE_DOCUMENT);
+        intent.addCategory(Intent.CATEGORY_OPENABLE);
+        intent.setType("application/json");
+        intent.putExtra(Intent.EXTRA_TITLE, "notepad_backup.json");
+        try {
+            startActivityForResult(intent, REQUEST_BACKUP);
+        } catch (ActivityNotFoundException e) {
+            Toast.makeText(this, "没有可用的文件管理器", Toast.LENGTH_SHORT).show();
+        }
+    }
+
+    private void restoreNotes() {
+        Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+        intent.addCategory(Intent.CATEGORY_OPENABLE);
+        intent.setType("application/json");
+        try {
+            startActivityForResult(intent, REQUEST_RESTORE);
+        } catch (ActivityNotFoundException e) {
+            Toast.makeText(this, "没有可用的文件管理器", Toast.LENGTH_SHORT).show();
+        }
+    }
+
+    @Override
+    protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+        super.onActivityResult(requestCode, resultCode, data);
+        if (resultCode != Activity.RESULT_OK || data == null || data.getData() == null) {
+            return;
+        }
+        Uri uri = data.getData();
+        try {
+            if (requestCode == REQUEST_BACKUP) {
+                OutputStream out = getContentResolver().openOutputStream(uri);
+                if (out != null) {
+                    NoteBackup.exportToStream(this, out);
+                    out.close();
+                    Toast.makeText(this, "备份成功", Toast.LENGTH_SHORT).show();
+                }
+            } else if (requestCode == REQUEST_RESTORE) {
+                InputStream in = getContentResolver().openInputStream(uri);
+                if (in != null) {
+                    int count = NoteBackup.importFromStream(this, in);
+                    in.close();
+                    Toast.makeText(this, "已恢复 " + count + " 条便签", Toast.LENGTH_SHORT).show();
+                    refreshList();
+                }
+            }
+        } catch (IOException e) {
+            Toast.makeText(this, "操作失败: " + e.getMessage(), Toast.LENGTH_LONG).show();
+        }
+    }
+
     /**
      * This method is called when the user long-presses a note in the grid.
      */
@@ -428,6 +580,21 @@ public class NotesList extends Activity implements AdapterView.OnItemClickListen
             boolean pinned = cursor.getInt(
                     cursor.getColumnIndexOrThrow(NotePad.Notes.COLUMN_NAME_PINNED)) == 1;
             pinItem.setTitle(pinned ? R.string.menu_unpin : R.string.menu_pin);
+        }
+
+        // Shows "标记完成/取消完成" only for to-do notes.
+        MenuItem doneItem = menu.findItem(R.id.context_toggle_done);
+        if (doneItem != null) {
+            int isTodo = cursor.getInt(
+                    cursor.getColumnIndexOrThrow(NotePad.Notes.COLUMN_NAME_IS_TODO));
+            if (isTodo == 1) {
+                int done = cursor.getInt(
+                        cursor.getColumnIndexOrThrow(NotePad.Notes.COLUMN_NAME_COMPLETED));
+                doneItem.setTitle(done == 1 ? "取消完成" : "标记完成");
+                doneItem.setVisible(true);
+            } else {
+                doneItem.setVisible(false);
+            }
         }
 
         // Appends any alternative actions registered by other applications.
@@ -492,6 +659,21 @@ public class NotesList extends Activity implements AdapterView.OnItemClickListen
             getContentResolver().delete(noteUri, null, null);
             refreshList();
             NotePadWidgetProvider.notifyNotesChanged(this);
+            return true;
+        } else if (id == R.id.context_toggle_done) {
+            if (cursor != null) {
+                int isTodo = cursor.getInt(cursor.getColumnIndexOrThrow(
+                        NotePad.Notes.COLUMN_NAME_IS_TODO));
+                if (isTodo == 1) {
+                    int done = cursor.getInt(cursor.getColumnIndexOrThrow(
+                            NotePad.Notes.COLUMN_NAME_COMPLETED));
+                    ContentValues values = new ContentValues();
+                    values.put(NotePad.Notes.COLUMN_NAME_COMPLETED, done == 1 ? 0 : 1);
+                    getContentResolver().update(noteUri, values, null, null);
+                    refreshList();
+                    NotePadWidgetProvider.notifyNotesChanged(this);
+                }
+            }
             return true;
         }
         return super.onContextItemSelected(item);
@@ -611,6 +793,8 @@ public class NotesList extends Activity implements AdapterView.OnItemClickListen
             TextView preview = (TextView) view.findViewById(R.id.note_preview);
             TextView time = (TextView) view.findViewById(R.id.note_time);
             TextView pinned = (TextView) view.findViewById(R.id.note_pinned);
+            TextView category = (TextView) view.findViewById(R.id.note_category);
+            TextView todoMark = (TextView) view.findViewById(R.id.note_todo_mark);
 
             int colorIndex = NoteColors.index(cursor.getInt(
                     cursor.getColumnIndexOrThrow(NotePad.Notes.COLUMN_NAME_COLOR)));
@@ -647,6 +831,31 @@ public class NotesList extends Activity implements AdapterView.OnItemClickListen
             boolean isPinned = cursor.getInt(
                     cursor.getColumnIndexOrThrow(NotePad.Notes.COLUMN_NAME_PINNED)) == 1;
             pinned.setVisibility(isPinned ? View.VISIBLE : View.INVISIBLE);
+
+            // Category tag
+            String cat = cursor.getString(
+                    cursor.getColumnIndexOrThrow(NotePad.Notes.COLUMN_NAME_CATEGORY));
+            if (!TextUtils.isEmpty(cat)) {
+                category.setText(cat);
+                category.setTextColor(NoteColors.secondary(colorIndex));
+                category.setVisibility(View.VISIBLE);
+            } else {
+                category.setVisibility(View.GONE);
+            }
+
+            // To-do status
+            int isTodo = cursor.getInt(
+                    cursor.getColumnIndexOrThrow(NotePad.Notes.COLUMN_NAME_IS_TODO));
+            int completed = cursor.getInt(
+                    cursor.getColumnIndexOrThrow(NotePad.Notes.COLUMN_NAME_COMPLETED));
+            if (isTodo == 1) {
+                todoMark.setText(completed == 1 ? "☑ 已完成" : "☐ 待办");
+                todoMark.setTextColor(completed == 1 ? NoteColors.secondary(colorIndex)
+                        : NoteColors.pin(colorIndex));
+                todoMark.setVisibility(View.VISIBLE);
+            } else {
+                todoMark.setVisibility(View.GONE);
+            }
         }
     }
 }

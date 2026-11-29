@@ -479,8 +479,68 @@ public class NoteEditor extends Activity {
             shareNote();
         } else if (id == R.id.menu_revert) {
             cancelNote();
+        } else if (id == R.id.menu_set_category) {
+            showCategoryDialog();
+        } else if (id == R.id.menu_toggle_todo) {
+            toggleTodo();
         }
         return super.onOptionsItemSelected(item);
+    }
+
+    /**
+     * Shows a dialog letting the user type or pick a category for this note.
+     */
+    private void showCategoryDialog() {
+        String current = "";
+        if (mCursor != null && mCursor.moveToFirst()) {
+            current = mCursor.getString(mCursor.getColumnIndexOrThrow(
+                    NotePad.Notes.COLUMN_NAME_CATEGORY));
+        }
+
+        final android.widget.EditText input = new android.widget.EditText(this);
+        input.setHint("输入分类名（如：工作、生活、学习）");
+        input.setText(current);
+        input.setSelection(current.length());
+
+        new android.app.AlertDialog.Builder(this)
+                .setTitle("设置分类")
+                .setView(input)
+                .setPositiveButton("确定", new android.content.DialogInterface.OnClickListener() {
+                    @Override
+                    public void onClick(android.content.DialogInterface dialog, int which) {
+                        String cat = input.getText().toString().trim();
+                        ContentValues values = new ContentValues();
+                        values.put(NotePad.Notes.COLUMN_NAME_CATEGORY, cat);
+                        getContentResolver().update(mUri, values, null, null);
+                        NotePadWidgetProvider.notifyNotesChanged(NoteEditor.this);
+                    }
+                })
+                .setNegativeButton("清除分类", new android.content.DialogInterface.OnClickListener() {
+                    @Override
+                    public void onClick(android.content.DialogInterface dialog, int which) {
+                        ContentValues values = new ContentValues();
+                        values.put(NotePad.Notes.COLUMN_NAME_CATEGORY, "");
+                        getContentResolver().update(mUri, values, null, null);
+                        NotePadWidgetProvider.notifyNotesChanged(NoteEditor.this);
+                    }
+                })
+                .setNeutralButton("取消", null)
+                .show();
+    }
+
+    /**
+     * Toggles this note between a normal note and a to-do item.
+     */
+    private void toggleTodo() {
+        if (mCursor == null || !mCursor.moveToFirst()) return;
+        int isTodo = mCursor.getInt(mCursor.getColumnIndexOrThrow(NotePad.Notes.COLUMN_NAME_IS_TODO));
+        ContentValues values = new ContentValues();
+        values.put(NotePad.Notes.COLUMN_NAME_IS_TODO, isTodo == 1 ? 0 : 1);
+        getContentResolver().update(mUri, values, null, null);
+        NotePadWidgetProvider.notifyNotesChanged(this);
+        android.widget.Toast.makeText(this,
+                isTodo == 1 ? "已取消代办" : "已标记为代办",
+                android.widget.Toast.LENGTH_SHORT).show();
     }
 
     /**
