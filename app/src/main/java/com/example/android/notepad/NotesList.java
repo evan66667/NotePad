@@ -260,10 +260,12 @@ public class NotesList extends Activity implements AdapterView.OnItemClickListen
         // "全部" chip
         addCategoryChip("全部", null);
 
-        // Query distinct categories
+        // Query all non-empty categories and deduplicate in Java — the provider's
+        // SQLiteQueryBuilder rejects "DISTINCT" in the projection.
+        java.util.LinkedHashSet<String> categories = new java.util.LinkedHashSet<>();
         Cursor c = getContentResolver().query(
                 NotePad.Notes.CONTENT_URI,
-                new String[] { "DISTINCT " + NotePad.Notes.COLUMN_NAME_CATEGORY },
+                new String[] { NotePad.Notes.COLUMN_NAME_CATEGORY },
                 NotePad.Notes.COLUMN_NAME_CATEGORY + " != ''",
                 null, null);
         if (c != null) {
@@ -271,12 +273,16 @@ public class NotesList extends Activity implements AdapterView.OnItemClickListen
                 while (c.moveToNext()) {
                     String cat = c.getString(0);
                     if (!TextUtils.isEmpty(cat)) {
-                        addCategoryChip(cat, cat);
+                        categories.add(cat);
                     }
                 }
             } finally {
                 c.close();
             }
+        }
+
+        for (String cat : categories) {
+            addCategoryChip(cat, cat);
         }
     }
 
